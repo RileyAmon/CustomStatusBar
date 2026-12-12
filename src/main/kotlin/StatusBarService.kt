@@ -40,7 +40,7 @@ import androidx.core.content.ContextCompat
 import com.custom.statusbar.dynamicisland.DynamicIslandController
 import com.custom.statusbar.dynamicisland.haptics.DynamicIslandHaptics
 import com.custom.statusbar.dynamicisland.model.DynamicIslandActivity
-import com.custom.statusbar.dynamicisland.model.IslandDimensions
+import com.custom.statusbar.dynamicisland.state.IslandDimensions
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -137,7 +137,7 @@ class StatusBarService : AccessibilityService() {
                                 )
                             )
                         } else if (!newCharging && charging) {
-                            islandController.removeActivity("battery_charging")
+                            islandController.removeActivity("battery_active")
                         }
                     }
                     lastLevel = newLevel
@@ -188,9 +188,8 @@ class StatusBarService : AccessibilityService() {
         islandHaptics = DynamicIslandHaptics(this) {
             sp.getBoolean("islandHaptics", true)
         }
-        islandController = DynamicIslandController(
-            initialDimensions = currentIslandDimensions()
-        )
+        islandController = DynamicIslandController()
+        islandController.updateDimensions(currentIslandDimensions())
         IslandBus.liveListeners.add(busLiveL)
         IslandBus.bannerListeners.add(busBannerL)
 
@@ -220,24 +219,21 @@ class StatusBarService : AccessibilityService() {
     }
 
     private fun currentIslandDimensions(): IslandDimensions {
-        val secs = sp.getInt("islandSecs", 4).coerceIn(2, 10)
         return IslandDimensions(
             compactWidthDp = sp.getInt("islandW", 132).toFloat(),
             compactHeightAdjustDp = sp.getInt("islandHAdj", 0).toFloat(),
             expandedWidthDp = sp.getInt("islandExpW", 412).toFloat(),
-            expandedGlassOpacity = sp.getInt("glass", 75) / 100f,
-            autoCollapseMs = secs * 1000L,
-            hapticsEnabled = sp.getBoolean("islandHaptics", true)
+            expandedGlassOpacity = sp.getInt("glass", 75) / 100f
         )
     }
 
     private fun syncIslandDimensionsFromPrefs() {
         if (!::islandController.isInitialized) return
-        if (!sp.getBoolean("island", true)) {
-            islandController.hide()
-            return
+        val enabled = sp.getBoolean("island", true)
+        islandController.setEnabled(enabled)
+        if (enabled) {
+            islandController.updateDimensions(currentIslandDimensions())
         }
-        islandController.updateDimensions(currentIslandDimensions())
     }
 
     private fun sysBanner(type: Int, title: String, text: String, color: Int, prog: Float) {
@@ -430,8 +426,10 @@ class StatusBarService : AccessibilityService() {
 
     override fun onDestroy() {
         h.removeCallbacksAndMessages(null)
-        if (::busLiveL.isInitialized) IslandBus.liveListeners.remove(busLiveL)
-        if (::busBannerL.isInitialized) IslandBus.bannerListeners.remove(busBannerL)
+        if (::islandController.isInitialized) {
+            IslandBus.liveListeners.remove(busLiveL)
+            IslandBus.bannerListeners.remove(busBannerL)
+        }
         try { unregisterReceiver(rx) } catch (_: Exception) {}
         try { cm.unregisterNetworkCallback(netCb) } catch (_: Exception) {}
         try { getSystemService(SubscriptionManager::class.java).removeOnSubscriptionsChangedListener(subL) } catch (_: Exception) {}
