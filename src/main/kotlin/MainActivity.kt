@@ -25,13 +25,16 @@ class MainActivity : Activity() {
     }
 
     private fun slider(parent: LinearLayout, label: String, key: String, min: Int, max: Int, def: Int) {
-        val tv = text("$label: ${sp.getInt(key, def)}", 14f, false)
+        val curVal = sp.getInt(key, def).coerceIn(min, max)
+        val tv = text("$label: $curVal", 14f, false)
         val sb = SeekBar(this)
         sb.max = max - min
-        sb.progress = sp.getInt(key, def) - min
+        sb.progress = curVal - min
         sb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(s: SeekBar, p: Int, u: Boolean) {
-                sp.edit().putInt(key, p + min).apply(); tv.text = "$label: ${p + min}"
+                val v = p + min
+                sp.edit().putInt(key, v).apply()
+                tv.text = "$label: $v"
             }
             override fun onStartTrackingTouch(s: SeekBar) {}
             override fun onStopTrackingTouch(s: SeekBar) {}
@@ -72,15 +75,26 @@ class MainActivity : Activity() {
         check(root, "System events (charging, Bluetooth, Wi-Fi, low battery)", "islandSys", true)
         check(root, "Notification banners", "islandBanner", true)
         check(root, "Live activities (timer, music, maps, rides)", "islandLive", true)
-        slider(root, "Glass opacity", "glass", 20, 90, 55)
+        slider(root, "Glass opacity", "glass", 15, 100, 75)
         slider(root, "Banner seconds", "islandSecs", 2, 10, 4)
         check(root, "Haptic feedback", "islandHaptics", true)
         root.addView(text("Island size & position", 16f, true))
-        slider(root, "Compact width", "islandW", 90, 240, 132)
-        slider(root, "Compact height adjust", "islandHAdj", -10, 20, 0)
-        slider(root, "Expanded width", "islandExpW", 260, 420, 376)
-        slider(root, "X position", "islandX", -60, 60, 0)
-        slider(root, "Y position", "islandY", -10, 30, 0)
+        slider(root, "Compact width", "islandW", 80, 260, 132)
+        slider(root, "Compact height adjust", "islandHAdj", -60, 30, 0)
+        slider(root, "Expanded width", "islandExpW", 260, 520, 412)
+        slider(root, "X position", "islandX", -80, 80, 0)
+        slider(root, "Y position", "islandY", -20, 40, 0)
+        root.addView(button("Reset island sliders") {
+            sp.edit()
+                .putInt("glass", 75)
+                .putInt("islandW", 132)
+                .putInt("islandHAdj", 0)
+                .putInt("islandExpW", 412)
+                .putInt("islandX", 0)
+                .putInt("islandY", 0)
+                .apply()
+            recreate()
+        })
         root.addView(text("Layout", 18f, true))
         slider(root, "Icon size", "size", 10, 26, 16)
         slider(root, "Spacing", "gap", 2, 18, 7)
