@@ -2,21 +2,25 @@ package com.custom.statusbar
 
 import android.Manifest
 import android.accessibilityservice.AccessibilityService
+import android.animation.ValueAnimator
 import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.bluetooth.BluetoothDevice
-import android.net.wifi.WifiInfo
-import android.media.AudioManager
-import android.animation.ValueAnimator
-import android.content.*
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.wifi.WifiInfo
 import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
@@ -33,6 +37,10 @@ import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import androidx.core.content.ContextCompat
+import com.custom.statusbar.dynamicisland.DynamicIslandController
+import com.custom.statusbar.dynamicisland.haptics.DynamicIslandHaptics
+import com.custom.statusbar.dynamicisland.model.DynamicIslandActivity
+import com.custom.statusbar.dynamicisland.model.IslandDimensions
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -63,7 +71,28 @@ class StatusBarService : AccessibilityService() {
     private var light = true
     private var votes = 0
 
-    private val prefL = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> relayout(); push() }
+    lateinit var islandController: DynamicIslandController
+        private set
+    lateinit var islandHaptics: DynamicIslandHaptics
+        private set
+
+    private val busLiveL: (List<Item>) -> Unit = { items ->
+        if (sp.getBoolean("islandLive", true) && sp.getBoolean("island", true)) {
+            islandController.syncLiveItems(items)
+        }
+    }
+
+    private val busBannerL: (Item) -> Unit = { item ->
+        if (sp.getBoolean("islandBanner", true) && sp.getBoolean("island", true)) {
+            islandController.postNotificationBanner(item)
+        }
+    }
+
+    private val prefL = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        syncIslandDimensionsFromPrefs()
+        relayout()
+        push()
+    }
     private val sampler = Runnable { sample() }
 
     private val netCb = object : ConnectivityManager.NetworkCallback(ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO) {
@@ -96,6 +125,20 @@ class StatusBarService : AccessibilityService() {
                         else if (newCharging && newLevel >= 100 && lastLevel in 0..99) sysBanner(Sys.BOLT, "Fully charged", "100%", Sys.GREEN, 1f)
                         if (!newCharging && newLevel <= 20 && lastLevel > 20) sysBanner(Sys.BATT, "Battery low", "$newLevel% remaining", Sys.RED, newLevel / 100f)
                         else if (!newCharging && newLevel <= 10 && lastLevel > 10) sysBanner(Sys.BATT, "Battery very low", "$newLevel% remaining", Sys.RED, newLevel / 100f)
+                    }
+                    if (::islandController.isInitialized && sp.getBoolean("islandSys", true) && sp.getBoolean("island", true)) {
+                        if (newCharging || newLevel <= 20) {
+                            islandController.upsertActivity(
+                                DynamicIslandActivity.BatteryCharging(
+                                    percentage = newLevel,
+                                    isCharging = newCharging,
+                                    isFull = newCharging && newLevel >= 100,
+                                    isDisconnected = !newCharging && charging
+                                )
+                            )
+                        } else if (!newCharging && charging) {
+                            islandController.removeActivity("battery_charging")
+                        }
                     }
                     lastLevel = newLevel
                     level = newLevel
@@ -141,6 +184,16 @@ class StatusBarService : AccessibilityService() {
         sp = getSharedPreferences("cfg", MODE_PRIVATE)
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         cm = getSystemService(ConnectivityManager::class.java)
+
+        islandHaptics = DynamicIslandHaptics(this) {
+            sp.getBoolean("islandHaptics", true)
+        }
+        islandController = DynamicIslandController(
+            initialDimensions = currentIslandDimensions()
+        )
+        IslandBus.liveListeners.add(busLiveL)
+        IslandBus.bannerListeners.add(busBannerL)
+
         v = StatusBarView(this, sp).also { wm.addView(it, params()) }
         sp.registerOnSharedPreferenceChangeListener(prefL)
         relayout()
@@ -166,6 +219,27 @@ class StatusBarService : AccessibilityService() {
         h.postDelayed({ ready = true }, 3000)
     }
 
+    private fun currentIslandDimensions(): IslandDimensions {
+        val secs = sp.getInt("islandSecs", 4).coerceIn(2, 10)
+        return IslandDimensions(
+            compactWidthDp = sp.getInt("islandW", 132).toFloat(),
+            compactHeightAdjustDp = sp.getInt("islandHAdj", 0).toFloat(),
+            expandedWidthDp = sp.getInt("islandExpW", 412).toFloat(),
+            expandedGlassOpacity = sp.getInt("glass", 75) / 100f,
+            autoCollapseMs = secs * 1000L,
+            hapticsEnabled = sp.getBoolean("islandHaptics", true)
+        )
+    }
+
+    private fun syncIslandDimensionsFromPrefs() {
+        if (!::islandController.isInitialized) return
+        if (!sp.getBoolean("island", true)) {
+            islandController.hide()
+            return
+        }
+        islandController.updateDimensions(currentIslandDimensions())
+    }
+
     private fun sysBanner(type: Int, title: String, text: String, color: Int, prog: Float) {
         if (!sp.getBoolean("islandSys", true)) return
         IslandBus.banner(Sys.item(type, title, text, color, prog))
@@ -176,7 +250,16 @@ class StatusBarService : AccessibilityService() {
         @Suppress("DEPRECATION")
         val dev = i.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE)
         val name = try { dev?.name } catch (_: SecurityException) { null }
-        sysBanner(Sys.BT, "Connected", name ?: "Bluetooth device", Sys.BLUE, -1f)
+        val resolvedName = name ?: "Bluetooth device"
+        sysBanner(Sys.BT, "Connected", resolvedName, Sys.BLUE, -1f)
+        if (::islandController.isInitialized && sp.getBoolean("islandSys", true) && sp.getBoolean("island", true)) {
+            islandController.upsertActivity(
+                DynamicIslandActivity.BluetoothConnection(
+                    deviceName = resolvedName,
+                    isConnected = true
+                )
+            )
+        }
     }
 
     private fun refreshSims() {
@@ -347,6 +430,8 @@ class StatusBarService : AccessibilityService() {
 
     override fun onDestroy() {
         h.removeCallbacksAndMessages(null)
+        if (::busLiveL.isInitialized) IslandBus.liveListeners.remove(busLiveL)
+        if (::busBannerL.isInitialized) IslandBus.bannerListeners.remove(busBannerL)
         try { unregisterReceiver(rx) } catch (_: Exception) {}
         try { cm.unregisterNetworkCallback(netCb) } catch (_: Exception) {}
         try { getSystemService(SubscriptionManager::class.java).removeOnSubscriptionsChangedListener(subL) } catch (_: Exception) {}
