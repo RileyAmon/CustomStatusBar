@@ -1,0 +1,127 @@
+package com.custom.statusbar
+
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.content.SharedPreferences
+import android.graphics.Typeface
+import android.os.Bundle
+import android.provider.Settings
+import android.widget.*
+
+class MainActivity : Activity() {
+    private lateinit var sp: SharedPreferences
+    private lateinit var status: TextView
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private fun text(t: String, size: Float, bold: Boolean) = TextView(this).apply {
+        text = t; textSize = size
+        if (bold) typeface = Typeface.DEFAULT_BOLD
+        setPadding(0, dp(10), 0, dp(4))
+    }
+
+    private fun button(t: String, f: () -> Unit) = Button(this).apply {
+        text = t; setOnClickListener { f() }
+    }
+
+    private fun slider(parent: LinearLayout, label: String, key: String, min: Int, max: Int, def: Int) {
+        val tv = text("$label: ${sp.getInt(key, def)}", 14f, false)
+        val sb = SeekBar(this)
+        sb.max = max - min
+        sb.progress = sp.getInt(key, def) - min
+        sb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: SeekBar, p: Int, u: Boolean) {
+                sp.edit().putInt(key, p + min).apply(); tv.text = "$label: ${p + min}"
+            }
+            override fun onStartTrackingTouch(s: SeekBar) {}
+            override fun onStopTrackingTouch(s: SeekBar) {}
+        })
+        parent.addView(tv); parent.addView(sb)
+    }
+
+    private fun check(parent: LinearLayout, label: String, key: String, def: Boolean) {
+        parent.addView(CheckBox(this).apply {
+            text = label; isChecked = sp.getBoolean(key, def)
+            setOnCheckedChangeListener { _, c -> sp.edit().putBoolean(key, c).apply() }
+        })
+    }
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        sp = getSharedPreferences("cfg", MODE_PRIVATE)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(48), dp(20), dp(40))
+        }
+        setContentView(ScrollView(this).apply { addView(root) })
+        root.addView(text("Custom Status Bar", 24f, true))
+        status = text("", 14f, false); root.addView(status)
+        root.addView(button("1. Enable accessibility service") {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        })
+        root.addView(button("2. Allow phone permission (SIM bars)") {
+            requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE), 1)
+        })
+        root.addView(button("3. Enable notification access (island)") {
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        })
+        root.addView(button("4. Allow Bluetooth & Wi-Fi names") {
+            requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.ACCESS_FINE_LOCATION), 2)
+        })
+        root.addView(text("Dynamic island", 18f, true))
+        check(root, "Enable dynamic island", "island", true)
+        check(root, "System events (charging, Bluetooth, Wi-Fi, low battery)", "islandSys", true)
+        check(root, "Notification banners", "islandBanner", true)
+        check(root, "Live activities (timer, music, maps, rides)", "islandLive", true)
+        slider(root, "Glass opacity", "glass", 20, 90, 55)
+        slider(root, "Banner seconds", "islandSecs", 2, 10, 4)
+        check(root, "Haptic feedback", "islandHaptics", true)
+        root.addView(text("Island size & position", 16f, true))
+        slider(root, "Compact width", "islandW", 90, 240, 132)
+        slider(root, "Compact height adjust", "islandHAdj", -10, 20, 0)
+        slider(root, "Expanded width", "islandExpW", 260, 420, 376)
+        slider(root, "X position", "islandX", -60, 60, 0)
+        slider(root, "Y position", "islandY", -10, 30, 0)
+        root.addView(text("Layout", 18f, true))
+        slider(root, "Icon size", "size", 10, 26, 16)
+        slider(root, "Spacing", "gap", 2, 18, 7)
+        slider(root, "Vertical offset", "off", 0, 20, 0)
+        slider(root, "Side padding", "pad", 6, 48, 22)
+        slider(root, "Clock weight", "weight", 400, 800, 600)
+        check(root, "Show % inside battery", "showPct", true)
+        check(root, "Hide clock on lock screen", "hideLock", true)
+        check(root, "Hide in landscape", "hideLand", false)
+        root.addView(text("Clock format", 18f, true))
+        val cg = RadioGroup(this)
+        val curC = sp.getString("clock", "system")
+        for ((k, n) in listOf("system" to "System default", "12" to "12-hour", "24" to "24-hour")) {
+            cg.addView(RadioButton(this).apply {
+                text = n; id = ("clk_" + k).hashCode(); isChecked = k == curC
+                setOnClickListener { sp.edit().putString("clock", k).apply() }
+            })
+        }
+        root.addView(cg)
+        root.addView(text("Battery style", 18f, true))
+        val rg = RadioGroup(this)
+        val styles = listOf("glass" to "Glass", "seg" to "Segments", "ring" to "Ring", "slim" to "Slim")
+        val cur = sp.getString("style", "glass")
+        for ((k, n) in styles) {
+            rg.addView(RadioButton(this).apply {
+                text = n; id = k.hashCode(); isChecked = k == cur
+                setOnClickListener { sp.edit().putString("style", k).apply() }
+            })
+        }
+        root.addView(rg)
+        root.addView(text("Charging animations", 18f, true))
+        check(root, "Liquid flow", "sWave", true)
+        check(root, "Shimmer", "sShim", true)
+        check(root, "Glow pulse", "sPulse", true)
+        check(root, "Plug-in pop", "sPop", true)
+        check(root, "Ring burst at 100%", "sBurst", true)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val en = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: ""
+        status.text = if (en.contains(packageName)) "Service: ON" else "Service: OFF (do step 1)"
+    }
+}

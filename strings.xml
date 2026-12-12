@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Custom Status Bar</string>
+    <string name="service_desc">Draws the custom status bar overlay and samples the top of the screen to pick light or dark icons.</string>
+</resources>
