@@ -270,7 +270,6 @@ class StatusBarService : AccessibilityService() {
         relayout()
     }
 
-    // ---- auto light/dark: sample the top strip of the screen once a second ----
     private fun sample() {
         if (inFlight) return
         h.removeCallbacks(sampler)
