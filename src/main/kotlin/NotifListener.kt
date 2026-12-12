@@ -30,7 +30,8 @@ class NotifListener : NotificationListenerService() {
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
-        live.remove(sbn.key); lastText.remove(sbn.key)
+        live.remove(sbn.key)
+        lastText.remove(sbn.key)
         IslandBus.updateLive(live.values.toList())
     }
 
@@ -41,14 +42,20 @@ class NotifListener : NotificationListenerService() {
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
         val ongoing = n.flags and Notification.FLAG_ONGOING_EVENT != 0
         val item = build(sbn, ongoing) ?: return
-        if (item.kind == Kind.MEDIA && !item.playing) { live.remove(sbn.key); return }
-        if (item.kind != Kind.MSG) { live[sbn.key] = item; return }
+        if (item.kind == Kind.MEDIA && !item.playing) {
+            live.remove(sbn.key)
+            return
+        }
+        if (item.kind != Kind.MSG) {
+            live[sbn.key] = item
+            return
+        }
         live.remove(sbn.key)
         if (!fresh || ongoing) return
         val sig = item.title + "|" + item.text
         if (lastText[sbn.key] == sig) return
         lastText[sbn.key] = sig
-        val rk = NotificationListenerService.Ranking()
+        val rk = Ranking()
         if (currentRanking.getRanking(sbn.key, rk) && rk.importance < NotificationManager.IMPORTANCE_DEFAULT) return
         IslandBus.banner(item)
     }
@@ -58,8 +65,16 @@ class NotifListener : NotificationListenerService() {
         val ex = n.extras
         val pkg = sbn.packageName
         val pm = packageManager
-        val label = try { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() } catch (_: Exception) { pkg }
-        val icon: Bitmap? = try { pm.getApplicationIcon(pkg).toBitmap(72, 72) } catch (_: Exception) { null }
+        val label = try {
+            pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+        } catch (_: Exception) {
+            pkg
+        }
+        val icon: Bitmap? = try {
+            pm.getApplicationIcon(pkg).toBitmap(72, 72)
+        } catch (_: Exception) {
+            null
+        }
         var title = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         var text = (ex.getCharSequence(Notification.EXTRA_TEXT) ?: ex.getCharSequence(Notification.EXTRA_BIG_TEXT))?.toString().orEmpty()
         val max = ex.getInt(Notification.EXTRA_PROGRESS_MAX, 0)
@@ -78,7 +93,11 @@ class NotifListener : NotificationListenerService() {
             ongoing && (max > 0 || indet) -> Kind.PROGRESS
             else -> Kind.MSG
         }
-        var art: Bitmap? = try { n.getLargeIcon()?.loadDrawable(this)?.toBitmap(96, 96) } catch (_: Exception) { null }
+        var art: Bitmap? = try {
+            n.getLargeIcon()?.loadDrawable(this)?.toBitmap(96, 96)
+        } catch (_: Exception) {
+            null
+        }
         var playing = false
         var mcRef: MediaController? = null
         if (kind == Kind.MEDIA && token != null) {
@@ -93,17 +112,26 @@ class NotifListener : NotificationListenerService() {
                 playing = mc.playbackState?.state == PlaybackState.STATE_PLAYING
             } catch (_: Exception) {}
         }
-        // privacy: on the lock screen show only the app name, never message content
         if (kind == Kind.MSG && getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
-            title = label; text = "New notification"; art = null
+            title = label
+            text = "New notification"
+            art = null
         }
         if (title.isEmpty() && text.isEmpty()) return null
         val col = if (n.color != 0) n.color else Color.WHITE
-        val replyAct = if (kind == Kind.MSG) n.actions?.firstOrNull { a -> a.remoteInputs?.isNotEmpty() == true && a.actionIntent != null } else null
-        val acts: List<Act> = if (kind != Kind.MSG && kind != Kind.MEDIA)
-            (n.actions?.filter { a -> a.actionIntent != null && a.remoteInputs.isNullOrEmpty() }?.take(2)
-                ?.map { a -> Act(a.title?.toString().orEmpty(), a.actionIntent) } ?: emptyList())
-        else emptyList()
+        val replyAct = if (kind == Kind.MSG) {
+            n.actions?.firstOrNull { a -> a.remoteInputs?.isNotEmpty() == true && a.actionIntent != null }
+        } else {
+            null
+        }
+        val acts: List<Act> = if (kind != Kind.MSG && kind != Kind.MEDIA) {
+            n.actions?.filter { a -> a.actionIntent != null && a.remoteInputs.isNullOrEmpty() }
+                ?.take(2)
+                ?.map { a -> Act(a.title?.toString().orEmpty(), a.actionIntent) }
+                ?: emptyList()
+        } else {
+            emptyList()
+        }
         return Item(
             sbn.key, pkg, label, kind, title, text, icon, art, prog, indet,
             n.`when`, ex.getBoolean("android.chronometerCountDown"), chrono, playing, n.contentIntent, col,
