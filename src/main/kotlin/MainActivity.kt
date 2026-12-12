@@ -2,16 +2,52 @@ package com.custom.statusbar
 
 import android.Manifest
 import android.app.Activity
+import android.app.Dialog
 import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Typeface
 import android.os.Bundle
 import android.provider.Settings
-import android.widget.*
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.CheckBox
+import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
+import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.TextView
+import androidx.compose.ui.platform.ComposeView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
+import androidx.savedstate.SavedStateRegistry
+import androidx.savedstate.SavedStateRegistryController
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import com.custom.statusbar.dynamicisland.DynamicIslandController
+import com.custom.statusbar.dynamicisland.model.IslandDimensions
+import com.custom.statusbar.dynamicisland.playground.DynamicIslandPlayground
 
 class MainActivity : Activity() {
     private lateinit var sp: SharedPreferences
     private lateinit var status: TextView
+    private val islandController by lazy {
+        DynamicIslandController(
+            initialDimensions = IslandDimensions(
+                compactWidthDp = sp.getInt("islandW", 132).toFloat(),
+                compactHeightAdjustDp = sp.getInt("islandHAdj", 0).toFloat(),
+                expandedWidthDp = sp.getInt("islandExpW", 412).toFloat(),
+                expandedGlassOpacity = sp.getInt("glass", 75) / 100f,
+                hapticsEnabled = sp.getBoolean("islandHaptics", true)
+            )
+        )
+    }
+
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     private fun text(t: String, size: Float, bold: Boolean) = TextView(this).apply {
@@ -49,6 +85,37 @@ class MainActivity : Activity() {
         })
     }
 
+    private fun openPlaygroundDialog() {
+        val dialog = Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen)
+        val composeView = ComposeView(this).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            setContent {
+                DynamicIslandPlayground(controller = islandController)
+            }
+        }
+        val hostOwner = object : LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
+            private val lifecycleRegistry = LifecycleRegistry(this).apply {
+                currentState = Lifecycle.State.RESUMED
+            }
+            private val store = ViewModelStore()
+            private val savedStateController = SavedStateRegistryController.create(this).apply {
+                performAttach()
+                performRestore(null)
+            }
+            override val lifecycle: Lifecycle get() = lifecycleRegistry
+            override val viewModelStore: ViewModelStore get() = store
+            override val savedStateRegistry: SavedStateRegistry get() = savedStateController.savedStateRegistry
+        }
+        composeView.setViewTreeLifecycleOwner(hostOwner)
+        composeView.setViewTreeViewModelStoreOwner(hostOwner)
+        composeView.setViewTreeSavedStateRegistryOwner(hostOwner)
+        dialog.setContentView(composeView)
+        dialog.show()
+    }
+
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         sp = getSharedPreferences("cfg", MODE_PRIVATE)
@@ -58,6 +125,7 @@ class MainActivity : Activity() {
         setContentView(ScrollView(this).apply { addView(root) })
         root.addView(text("Custom Status Bar", 24f, true))
         status = text("", 14f, false); root.addView(status)
+        root.addView(button("Open Dynamic Island Playground") { openPlaygroundDialog() })
         root.addView(button("1. Enable accessibility service") {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         })
