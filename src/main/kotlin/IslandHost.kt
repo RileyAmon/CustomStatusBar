@@ -31,11 +31,14 @@ class IslandHost(
     private var winLeft = 0f
     private var holdMs = 4000L
     private val collapseR = Runnable { view.collapse() }
+    private val sideExpireR = Runnable { view.clearSideBanner() }
     private val dn = ctx.resources.displayMetrics.density
 
     private fun params(): WindowManager.LayoutParams {
         val sw = wm.currentWindowMetrics.bounds.width()
-        val ww = min(sw, (440 * dn).toInt())
+        // Allow wider overlay window when expanded so side-by-side & wide expanded layouts have room
+        val maxOverlayDp = if (view.isExpanded) 580f else 520f
+        val ww = min(sw, (maxOverlayDp * dn).toInt())
         winLeft = (sw - ww) / 2f
         var flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
@@ -43,7 +46,7 @@ class IslandHost(
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
         if (!shown) flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         return WindowManager.LayoutParams(
-            ww, (260 * dn).toInt(),
+            ww, (280 * dn).toInt(),
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, flags, PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
@@ -78,6 +81,10 @@ class IslandHost(
         val ok = sp.getBoolean("island", true) && sp.getBoolean("islandLive", true)
         val sorted = if (ok) IslandBus.live.sortedBy { it.kind.ordinal } else emptyList()
         view.updateLive(sorted.getOrNull(0), sorted.getOrNull(1))
+        if (sorted.isEmpty() && view.sideBanner != null) {
+            h.removeCallbacks(sideExpireR)
+            view.clearSideBanner()
+        }
         view.banner?.let { b -> sorted.firstOrNull { it.key == b.key }?.let { view.swapBanner(it) } }
     }
 
@@ -85,12 +92,18 @@ class IslandHost(
 
     private fun show(i: Item) {
         if (!sp.getBoolean("island", true) || !sp.getBoolean("islandBanner", true)) return
+        // If there is an active live activity and we're not currently expanded, show incoming notification beside the island for 5 seconds
+        if (view.live != null && !view.isExpanded) {
+            view.showSideBanner(i)
+            h.removeCallbacks(sideExpireR)
+            h.postDelayed(sideExpireR, 5000L)
+            return
+        }
         holdMs = sp.getInt("islandSecs", 4) * 1000L * (if (i.reply != null) 2 else 1)
         view.expand(i)
         schedule(holdMs)
     }
 
-    // fire a PendingIntent, allowing it to start an activity from the background
     private fun fire(pi: PendingIntent?) {
         if (pi == null) return
         try {
@@ -109,7 +122,7 @@ class IslandHost(
         }
     }
 
-    // blur source: a heavily downscaled screenshot of what's behind the island (taken while it is idle)
+    // Blur source: downscaled screenshot of what's behind the island while idle
     fun capture(bmp: Bitmap) {
         if (!added || view.visibility == View.VISIBLE || view.width <= 0) return
         try {
@@ -133,13 +146,13 @@ class IslandHost(
 
     // ---- IslandView.Cb ----
     override fun onTap() {
-        if (view.isExpanded) schedule(holdMs)          // banner body: just keep it open
-        else view.live?.let { openApp(it) }            // compact pill: open the app
+        if (view.isExpanded) schedule(holdMs)
+        else view.live?.let { openApp(it) }
     }
 
     override fun onLong() {
         val b = view.banner
-        if (view.isExpanded && b != null) {            // hold an expanded banner = open its app
+        if (view.isExpanded && b != null) {
             h.removeCallbacks(collapseR)
             openApp(b)
             view.collapse()
@@ -181,6 +194,17 @@ class IslandHost(
         view.collapse()
     }
 
+    override fun onSideBannerTap(i: Item) {
+        h.removeCallbacks(sideExpireR)
+        holdMs = sp.getInt("islandSecs", 4) * 1000L * (if (i.reply != null) 2 else 1)
+        view.expand(i)
+        schedule(holdMs)
+    }
+
+    override fun onSideBannerExpire() {
+        h.removeCallbacks(sideExpireR)
+    }
+
     override fun onShown(shown: Boolean) {
         this.shown = shown
         relayout()
@@ -190,9 +214,13 @@ class IslandHost(
         if (r == null) { sink(null); return }
         sink(RectF(r.left + winLeft, r.top, r.right + winLeft, r.bottom))
         if (Build.VERSION.SDK_INT >= 33) {
-            view.rootSurfaceControl?.setTouchableRegion(
+            // When expanded, allow full view touchable area so outside taps hit onTouchEvent and collapse
+            val reg = if (view.isExpanded) {
+                Region(0, 0, view.width, view.height)
+            } else {
                 Region(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt())
-            )
+            }
+            view.rootSurfaceControl?.setTouchableRegion(reg)
         }
     }
 }
