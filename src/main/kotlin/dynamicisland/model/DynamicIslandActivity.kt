@@ -12,11 +12,12 @@ enum class ActivityPriority(val rank: Int) {
     STOPWATCH(5),
     MUSIC(6),
     BATTERY_CHARGING(7),
-    FILE_TRANSFER(8),
-    DOWNLOAD(9),
-    QUICK_SHARE(10),
-    SPORTS_SCORE(11),
-    LIVE_NOTIFICATION(12)
+    BLUETOOTH_CONNECTION(8),
+    FILE_TRANSFER(9),
+    DOWNLOAD(10),
+    QUICK_SHARE(11),
+    SPORTS_SCORE(12),
+    LIVE_NOTIFICATION(13)
 }
 
 enum class BiometricOutcome {
