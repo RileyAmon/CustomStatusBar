@@ -26,6 +26,24 @@ class DynamicIslandController(
         }
     }
 
+    fun setEnabled(enabled: Boolean) {
+        if (!enabled) {
+            collapse()
+            _uiState.update { it.copy(mode = IslandMode.HIDDEN) }
+        } else {
+            _uiState.update { cur ->
+                cur.copy(
+                    mode = when {
+                        cur.isExpanded -> IslandMode.EXPANDED
+                        cur.primaryActivity != null -> IslandMode.COMPACT
+                        cur.sideNotification != null -> IslandMode.MINIMAL
+                        else -> IslandMode.HIDDEN
+                    }
+                )
+            }
+        }
+    }
+
     fun upsertActivity(activity: DynamicIslandActivity) {
         val pair = manager.upsert(activity)
         _uiState.update { cur ->
