@@ -40,6 +40,6 @@ object IslandBus {
     var pendingReply: Item? = null
     var onLive: (() -> Unit)? = null
     var onBanner: ((Item) -> Unit)? = null
-    fun setLive(l: List<Item>) { live = l; main.post { onLive?.invoke() } }
+    fun updateLive(l: List<Item>) { live = l; main.post { onLive?.invoke() } }
     fun banner(i: Item) { main.post { onBanner?.invoke(i) } }
 }
