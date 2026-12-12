@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.media.session.MediaController
 import android.os.Handler
 import android.os.Looper
+import java.util.concurrent.CopyOnWriteArrayList
 
 // Order = priority for live activities (first wins the compact island, second gets the little bubble)
 enum class Kind { CALL, NAV, TIMER, RIDE, MEDIA, PROGRESS, MSG, SYS }
@@ -40,6 +41,26 @@ object IslandBus {
     var pendingReply: Item? = null
     var onLive: (() -> Unit)? = null
     var onBanner: ((Item) -> Unit)? = null
-    fun updateLive(l: List<Item>) { live = l; main.post { onLive?.invoke() } }
-    fun banner(i: Item) { main.post { onBanner?.invoke(i) } }
+
+    val liveListeners = CopyOnWriteArrayList<(List<Item>) -> Unit>()
+    val bannerListeners = CopyOnWriteArrayList<(Item) -> Unit>()
+
+    fun updateLive(l: List<Item>) {
+        live = l
+        main.post {
+            onLive?.invoke()
+            for (listener in liveListeners) {
+                listener(l)
+            }
+        }
+    }
+
+    fun banner(i: Item) {
+        main.post {
+            onBanner?.invoke(i)
+            for (listener in bannerListeners) {
+                listener(i)
+            }
+        }
+    }
 }
