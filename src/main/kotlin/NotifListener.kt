@@ -21,17 +21,17 @@ class NotifListener : NotificationListenerService() {
     override fun onListenerConnected() {
         live.clear()
         try { activeNotifications?.forEach { handle(it, false) } } catch (_: Exception) {}
-        IslandBus.setLive(live.values.toList())
+        IslandBus.updateLive(live.values.toList())
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         handle(sbn, true)
-        IslandBus.setLive(live.values.toList())
+        IslandBus.updateLive(live.values.toList())
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         live.remove(sbn.key); lastText.remove(sbn.key)
-        IslandBus.setLive(live.values.toList())
+        IslandBus.updateLive(live.values.toList())
     }
 
     private fun handle(sbn: StatusBarNotification, fresh: Boolean) {
