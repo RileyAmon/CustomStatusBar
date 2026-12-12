@@ -30,23 +30,13 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.custom.statusbar.dynamicisland.DynamicIslandController
-import com.custom.statusbar.dynamicisland.model.IslandDimensions
 import com.custom.statusbar.dynamicisland.playground.DynamicIslandPlayground
+import com.custom.statusbar.dynamicisland.state.IslandDimensions
 
 class MainActivity : Activity() {
     private lateinit var sp: SharedPreferences
     private lateinit var status: TextView
-    private val islandController by lazy {
-        DynamicIslandController(
-            initialDimensions = IslandDimensions(
-                compactWidthDp = sp.getInt("islandW", 132).toFloat(),
-                compactHeightAdjustDp = sp.getInt("islandHAdj", 0).toFloat(),
-                expandedWidthDp = sp.getInt("islandExpW", 412).toFloat(),
-                expandedGlassOpacity = sp.getInt("glass", 75) / 100f,
-                hapticsEnabled = sp.getBoolean("islandHaptics", true)
-            )
-        )
-    }
+    private val islandController = DynamicIslandController()
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -119,6 +109,14 @@ class MainActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         sp = getSharedPreferences("cfg", MODE_PRIVATE)
+        islandController.updateDimensions(
+            IslandDimensions(
+                compactWidthDp = sp.getInt("islandW", 132).toFloat(),
+                compactHeightAdjustDp = sp.getInt("islandHAdj", 0).toFloat(),
+                expandedWidthDp = sp.getInt("islandExpW", 412).toFloat(),
+                expandedGlassOpacity = sp.getInt("glass", 75) / 100f
+            )
+        )
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(48), dp(20), dp(40))
         }
