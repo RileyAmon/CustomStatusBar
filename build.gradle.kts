@@ -19,9 +19,9 @@ android {
         getByName("main") {
             manifest.srcFile("AndroidManifest.xml")
             java.setSrcDirs(listOf("."))
-            java.exclude("build/**", ".github/**", "gradle/**")
+            java.filter.exclude("build/**", ".github/**", "gradle/**")
             kotlin.setSrcDirs(listOf("."))
-            kotlin.exclude("build/**", ".github/**", "gradle/**")
+            kotlin.filter.exclude("build/**", ".github/**", "gradle/**")
             res.setSrcDirs(listOf("res"))
         }
     }
