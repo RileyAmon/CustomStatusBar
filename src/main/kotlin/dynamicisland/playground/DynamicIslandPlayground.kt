@@ -48,10 +48,17 @@ fun DynamicIslandPlayground(
             Button(onClick = { controller.swapPrimaryAndSecondary() }) { Text("Switch") }
             Button(onClick = {
                 controller.upsertActivity(
-                    DynamicIslandActivity.MusicPlayer("After Dark", "Mr.Kitty", progressFraction = 0.45f)
+                    DynamicIslandActivity.MusicPlayer(
+                        trackTitle = "After Dark",
+                        artistName = "Mr.Kitty",
+                        progressFraction = 0.45f
+                    )
                 )
                 controller.upsertActivity(
-                    DynamicIslandActivity.CountdownTimer(remainingMs = 95_000L, totalMs = 120_000L)
+                    DynamicIslandActivity.CountdownTimer(
+                        remainingMs = 95_000L,
+                        totalMs = 120_000L
+                    )
                 )
             }) { Text("Dual Activities") }
         }
@@ -76,22 +83,122 @@ fun DynamicIslandPlayground(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Button(onClick = { controller.upsertActivity(DynamicIslandActivity.IncomingCall("Priest")) }) { Text("Call") }
-            Button(onClick = { controller.upsertActivity(DynamicIslandActivity.MusicPlayer("Telescope", "Campus Mix", progressFraction = 0.6f)) }) { Text("Music") }
-            Button(onClick = { controller.upsertActivity(DynamicIslandActivity.BatteryCharging(84, isCharging = true)) }) { Text("Charging") }
-            Button(onClick = { controller.upsertActivity(DynamicIslandActivity.CountdownTimer(remainingMs = 45_000L, totalMs = 60_000L)) }) { Text("Timer") }
-            Button(onClick = { controller.upsertActivity(DynamicIslandActivity.Stopwatch(elapsedMs = 132_000L, isRunning = true)) }) { Text("Stopwatch") }
-            Button(onClick = { controller.upsertActivity(DynamicIslandActivity.Navigation("Turn right onto Liberation Rd", "450 m", "12 min")) }) { Text("Nav") }
-            Button(onClick = { controller.upsertActivity(DynamicIslandActivity.BluetoothConnection("ThinkPlus Buds", true, 92)) }) { Text("Bluetooth") }
-            Button(onClick = { controller.upsertActivity(DynamicIslandActivity.FileTransfer("report_2026.pdf", 0.68f)) }) { Text("File") }
-            Button(onClick = { controller.upsertActivity(DynamicIslandActivity.Download("build_v2.apk", 0.54f)) }) { Text("Download") }
-            Button(onClick = { controller.upsertActivity(DynamicIslandActivity.FingerprintAuth(outcome = BiometricOutcome.SCANNING)) }) { Text("Biometric") }
-            Button(onClick = { controller.upsertActivity(DynamicIslandActivity.FingerprintAuth(outcome = BiometricOutcome.SUCCESS, statusMessage = "Authenticated")) }) { Text("Auth OK") }
-            Button(onClick = { controller.upsertActivity(DynamicIslandActivity.FingerprintAuth(outcome = BiometricOutcome.FAILURE, statusMessage = "Failed")) }) { Text("Auth Fail") }
-            Button(onClick = { controller.upsertActivity(DynamicIslandActivity.VoiceRecording(elapsedMs = 18_000L, amplitude = 0.8f)) }) { Text("Recording") }
-            Button(onClick = { controller.showSideNotification(DynamicIslandActivity.LiveNotification("n1", "Messages", "New message", "Side banner preview")) }) { Text("Side Notif") }
-            Button(onClick = { controller.upsertActivity(DynamicIslandActivity.QuickShare("Galaxy Tab", 0.75f)) }) { Text("Quick Share") }
-            Button(onClick = { controller.upsertActivity(DynamicIslandActivity.SportsScore("Barcelona", "Real Madrid", 3, 1, "78'")) }) { Text("Sports") }
+            Button(onClick = {
+                controller.upsertActivity(DynamicIslandActivity.IncomingCall(callerName = "Priest"))
+            }) { Text("Call") }
+            Button(onClick = {
+                controller.upsertActivity(
+                    DynamicIslandActivity.MusicPlayer(
+                        trackTitle = "Telescope",
+                        artistName = "Campus Mix",
+                        progressFraction = 0.6f
+                    )
+                )
+            }) { Text("Music") }
+            Button(onClick = {
+                controller.upsertActivity(
+                    DynamicIslandActivity.BatteryCharging(percentage = 84, isCharging = true)
+                )
+            }) { Text("Charging") }
+            Button(onClick = {
+                controller.upsertActivity(
+                    DynamicIslandActivity.CountdownTimer(remainingMs = 45_000L, totalMs = 60_000L)
+                )
+            }) { Text("Timer") }
+            Button(onClick = {
+                controller.upsertActivity(
+                    DynamicIslandActivity.Stopwatch(elapsedMs = 132_000L, isRunning = true)
+                )
+            }) { Text("Stopwatch") }
+            Button(onClick = {
+                controller.upsertActivity(
+                    DynamicIslandActivity.Navigation(
+                        instruction = "Turn right onto Liberation Rd",
+                        distanceText = "450 m",
+                        etaText = "12 min"
+                    )
+                )
+            }) { Text("Nav") }
+            Button(onClick = {
+                controller.upsertActivity(
+                    DynamicIslandActivity.BluetoothConnection(
+                        deviceName = "ThinkPlus Buds",
+                        isConnected = true,
+                        batteryPercent = 92
+                    )
+                )
+            }) { Text("Bluetooth") }
+            Button(onClick = {
+                controller.upsertActivity(
+                    DynamicIslandActivity.FileTransfer(
+                        fileName = "report_2026.pdf",
+                        progressFraction = 0.68f
+                    )
+                )
+            }) { Text("File") }
+            Button(onClick = {
+                controller.upsertActivity(
+                    DynamicIslandActivity.Download(
+                        title = "build_v2.apk",
+                        progressFraction = 0.54f
+                    )
+                )
+            }) { Text("Download") }
+            Button(onClick = {
+                controller.upsertActivity(
+                    DynamicIslandActivity.FingerprintAuth(outcome = BiometricOutcome.SCANNING)
+                )
+            }) { Text("Biometric") }
+            Button(onClick = {
+                controller.upsertActivity(
+                    DynamicIslandActivity.FingerprintAuth(
+                        outcome = BiometricOutcome.SUCCESS,
+                        statusMessage = "Authenticated"
+                    )
+                )
+            }) { Text("Auth OK") }
+            Button(onClick = {
+                controller.upsertActivity(
+                    DynamicIslandActivity.FingerprintAuth(
+                        outcome = BiometricOutcome.FAILURE,
+                        statusMessage = "Failed"
+                    )
+                )
+            }) { Text("Auth Fail") }
+            Button(onClick = {
+                controller.upsertActivity(
+                    DynamicIslandActivity.VoiceRecording(elapsedMs = 18_000L, amplitude = 0.8f)
+                )
+            }) { Text("Recording") }
+            Button(onClick = {
+                controller.showSideNotification(
+                    DynamicIslandActivity.LiveNotification(
+                        id = "n1",
+                        appName = "Messages",
+                        title = "New message",
+                        body = "Side banner preview"
+                    )
+                )
+            }) { Text("Side Notif") }
+            Button(onClick = {
+                controller.upsertActivity(
+                    DynamicIslandActivity.QuickShare(
+                        targetName = "Galaxy Tab",
+                        progressFraction = 0.75f
+                    )
+                )
+            }) { Text("Quick Share") }
+            Button(onClick = {
+                controller.upsertActivity(
+                    DynamicIslandActivity.SportsScore(
+                        homeTeam = "Barcelona",
+                        awayTeam = "Real Madrid",
+                        homeScore = 3,
+                        awayScore = 1,
+                        clockOrStatus = "78'"
+                    )
+                )
+            }) { Text("Sports") }
         }
     }
 }
